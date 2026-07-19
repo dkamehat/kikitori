@@ -1,0 +1,38 @@
+# 依存
+/node_modules
+/.pnp
+.pnp.js
+
+# Next.js ビルド成果物
+/.next/
+/out/
+next-env.d.ts
+
+# 本番ビルド
+/build
+
+# ローカルデータ(SQLite DBファイル・回答データはコミットしない)
+/data/
+*.sqlite
+*.sqlite3
+*.db
+
+# 環境変数(APIキー等の秘密情報)
+.env
+.env*.local
+
+# テスト・カバレッジ
+/coverage
+
+# ログ
+*.log
+npm-debug.log*
+
+# OS / エディタ
+.DS_Store
+*.pem
+.vscode/
+.idea/
+
+# TypeScript インクリメンタルビルド
+*.tsbuildinfo
