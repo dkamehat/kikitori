@@ -2,6 +2,7 @@
 import { NextRequest } from "next/server";
 import { ensureBooted, ok, badRequest, notFound } from "@/lib/api";
 import { getSessionByToken, getStudy, listTurns } from "@/lib/db";
+import { consentText } from "@/lib/engine/session-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,10 @@ export async function GET(req: NextRequest) {
     phase: session.state.phase,
     status: session.status,
     study_title: study?.title ?? "",
+    // 同意フェーズの再開時に UI が同意文を再取得できるようにする
+    consent: session.state.phase === "consent" && study ? consentText(study) : null,
+    total_questions: study?.guide.questions.length ?? 0,
+    question_index: session.state.questionIndex,
     turns,
   });
 }

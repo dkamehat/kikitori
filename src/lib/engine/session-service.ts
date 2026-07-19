@@ -98,6 +98,18 @@ export interface TurnOutcome {
   done: boolean;
   /** コードが確定したアクション(デバッグ・監査用) */
   action?: ModeratorActionKind;
+  /** 進捗表示用: 現在の質問インデックス(0始まり) */
+  question_index?: number;
+  /** 進捗表示用: 総質問数 */
+  total_questions?: number;
+}
+
+/** 進捗表示用のフィールドを組み立てる */
+function progressFields(guide: Guide, state: EngineState): { question_index: number; total_questions: number } {
+  return {
+    question_index: Math.min(state.questionIndex, guide.questions.length),
+    total_questions: guide.questions.length,
+  };
 }
 
 /** 現在の質問キー */
@@ -130,13 +142,13 @@ export async function processParticipantTurn(input: {
   let state = session.state;
 
   if (isDone(state)) {
-    return { moderator: [], phase: "done", done: true };
+    return { moderator: [], phase: "done", done: true, ...progressFields(study.guide, state) };
   }
 
   // --- 同意フェーズ ---
   if (state.phase === "consent") {
     if (!input.consent) {
-      return { moderator: [consentText(study)], phase: "consent", done: false };
+      return { moderator: [consentText(study)], phase: "consent", done: false, ...progressFields(study.guide, state) };
     }
     state = giveConsent(state, study.guide);
     const intro = state.phase === "question" ? introText(study.guide) : buildSummaryBack([]);
@@ -148,7 +160,7 @@ export async function processParticipantTurn(input: {
       meta: { intro: true },
     });
     updateSessionState(session.id, state);
-    return { moderator: [intro], phase: state.phase, done: false };
+    return { moderator: [intro], phase: state.phase, done: false, ...progressFields(study.guide, state) };
   }
 
   // --- スキップ操作 ---
@@ -193,14 +205,14 @@ export async function processParticipantTurn(input: {
       meta: { action: "close" },
     });
     updateSessionState(session.id, state);
-    return { moderator: [summary], phase: state.phase, done: false, action: "close" };
+    return { moderator: [summary], phase: state.phase, done: false, action: "close", ...progressFields(study.guide, state) };
   }
   if (state.phase === "summary_back") {
     state = reconcile(state, study.guide, "close").state; // → done
     const closing = "貴重なお話を、最後までお聞かせいただきありがとうございました。";
     addTurn({ session_id: session.id, role: "moderator", content: closing, meta: { action: "close" } });
     updateSessionState(session.id, state, "done");
-    return { moderator: [closing], phase: state.phase, done: true, action: "close" };
+    return { moderator: [closing], phase: state.phase, done: true, action: "close", ...progressFields(study.guide, state) };
   }
 
   // --- 質問フェーズ: モデレーターLLMを呼ぶ ---
@@ -238,7 +250,7 @@ export async function processParticipantTurn(input: {
       meta: { action: effective, probe_axis: output.probe_axis, forced: result.forcedNext },
     });
     updateSessionState(session.id, state);
-    return { moderator: moderatorTexts, phase: state.phase, done: false, action: effective };
+    return { moderator: moderatorTexts, phase: state.phase, done: false, action: effective, ...progressFields(study.guide, state) };
   }
 
   // next / close: LLM の相槌 + 次のプロンプトを提示
@@ -257,6 +269,8 @@ export async function processParticipantTurn(input: {
     phase: outcome.phase,
     done: outcome.done,
     action: effective,
+    question_index: outcome.question_index,
+    total_questions: outcome.total_questions,
   };
 }
 
@@ -288,7 +302,7 @@ async function presentNextPrompt(
       meta: { prompt: true },
     });
     updateSessionState(session.id, state);
-    return { moderator: texts, phase: state.phase, done: false };
+    return { moderator: texts, phase: state.phase, done: false, ...progressFields(study.guide, state) };
   }
 
   if (state.phase === "closing") {
@@ -302,7 +316,7 @@ async function presentNextPrompt(
       meta: { prompt: true },
     });
     updateSessionState(session.id, state);
-    return { moderator: texts, phase: state.phase, done: false };
+    return { moderator: texts, phase: state.phase, done: false, ...progressFields(study.guide, state) };
   }
 
   if (state.phase === "summary_back") {
@@ -317,10 +331,10 @@ async function presentNextPrompt(
       meta: { prompt: true },
     });
     updateSessionState(session.id, state);
-    return { moderator: texts, phase: state.phase, done: false };
+    return { moderator: texts, phase: state.phase, done: false, ...progressFields(study.guide, state) };
   }
 
   // done
   updateSessionState(session.id, state, "done");
-  return { moderator: texts, phase: state.phase, done: true };
+  return { moderator: texts, phase: state.phase, done: true, ...progressFields(study.guide, state) };
 }
