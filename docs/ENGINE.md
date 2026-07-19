@@ -61,6 +61,8 @@ LLM 1回呼び出しで質問リストを検査し、警告を返す(ブロッ�
 ```
 consent → intro → Q[i] (probe loop: budget回まで) → … → closing("言い残したことは?") → summary_back → done
 ```
+- consent画面は「対話相手はAIです」の明示+データ用途+撤回方法を含む(省略不可)
+- 全質問に「この質問はスキップ」操作を常設。スキップはTurnに記録し、モデレーターは咎めず次へ。モデレーター応答の`action`に`"distress"`を追加: 苦痛・危機シグナルを検知したらプローブを中止しスキップ可能である旨を伝える(コード側はこの質問のprobe予算を0に落とす)
 - 中断再開: participant_tokenで任意ターンから復帰
 - summary_back: セッション全体の要約を参加者に提示し「違っていたら教えてください」→ 訂正は追加Turnとして保存(データ品質向上+Job B「聞いてもらえた」の完成)
 - 品質フラグ(コードで判定): 平均回答文字数<10 / 同一文連投 / 完了までの実時間<2分 / (LLM判定)生成文らしさ。`quality_score 0-100`をセッションに付与
@@ -101,4 +103,4 @@ interface LLMProvider {
   chat(opts: {system: string, messages: Msg[], json_schema?: object, max_tokens: number}): Promise<{text: string, usage: Usage}>
 }
 ```
-実装: anthropic / openai / openrouter / ollama。structured outputはネイティブ対応があれば使い、なければ「JSONのみ出力」プロンプト+パース+1回リトライで統一。
+実装はMVPでは2系統のみ: anthropic(ネイティブ)/ openai互換(base URL設定でOpenAI・OpenRouter・Ollama・ローカルをカバー)。structured outputはネイティブ対応があれば使い、なければ「JSONのみ出力」プロンプト+パース+1回リトライで統一。
