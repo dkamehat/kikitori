@@ -11,7 +11,11 @@ let _db: Database.Database | null = null;
 
 /** DBファイルの格納ディレクトリ(環境変数 DATA_DIR、既定は ./data) */
 function dataDir(): string {
-  return process.env.DATA_DIR ?? path.join(process.cwd(), "data");
+  if (process.env.DATA_DIR) return process.env.DATA_DIR;
+  // Vercel等のサーバレス環境では作業ディレクトリが読み取り専用のため /tmp を使う
+  // (エフェメラル: インスタンス再起動でデータは消える。恒久運用は DATA_DIR を永続ボリュームに向けること)
+  if (process.env.VERCEL) return "/tmp/kikitori-data";
+  return path.join(process.cwd(), "data");
 }
 
 /** DBハンドルを取得(初回にスキーマ作成・シードを行う) */
